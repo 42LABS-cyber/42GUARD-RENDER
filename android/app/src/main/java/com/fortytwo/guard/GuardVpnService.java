@@ -88,7 +88,26 @@ public class GuardVpnService extends VpnService implements Runnable {
             }
         } catch (Exception ignored) { }
     }
-    private void refreshBlocklist() {\n        try {\n            URL url = new URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts");\n            java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();\n            c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setUseCaches(false);\n            Set<String> fresh = new HashSet<>();\n            try (BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {\n                String line; while ((line = reader.readLine()) != null && fresh.size() < 120000) {\n                    String trimmed = line.trim(); if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;\n                    String[] parts = trimmed.split("\\\\s+");\n                    if (parts.length >= 2 && ("0.0.0.0".equals(parts[0]) || "127.0.0.1".equals(parts[0]))) {\n                        String d = parts[1].toLowerCase(Locale.ROOT);\n                        if (d.matches("(?=.{1,253}$)[a-z0-9.-]+") && d.contains(".") && !d.equals("localhost")) fresh.add(d);\n                    }\n                }\n            } finally { c.disconnect(); }\n            synchronized (BLOCKED) { BLOCKED.addAll(fresh); }\n        } catch (Exception ignored) { /* Keep protection running with the last known list. */ }\n    }\n    private byte[] forwardDns(byte[] p,int off,int n) {
+    private void refreshBlocklist() {
+        try {
+            URL url = new URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts");
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();
+            c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setUseCaches(false);
+            Set<String> fresh = new HashSet<>();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                String line; while ((line = reader.readLine()) != null && fresh.size() < 120000) {
+                    String trimmed = line.trim(); if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+                    String[] parts = trimmed.split("\\\s+");
+                    if (parts.length >= 2 && ("0.0.0.0".equals(parts[0]) || "127.0.0.1".equals(parts[0]))) {
+                        String d = parts[1].toLowerCase(Locale.ROOT);
+                        if (d.matches("(?=.{1,253}$)[a-z0-9.-]+") && d.contains(".") && !d.equals("localhost")) fresh.add(d);
+                    }
+                }
+            } finally { c.disconnect(); }
+            synchronized (BLOCKED) { BLOCKED.addAll(fresh); }
+        } catch (Exception ignored) { /* Keep protection running with the last known list. */ }
+    }
+    private byte[] forwardDns(byte[] p,int off,int n) {
         try {
             int len=n-off;
             byte[] query=Arrays.copyOfRange(p,off,n);
