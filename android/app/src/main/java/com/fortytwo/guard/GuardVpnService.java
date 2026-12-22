@@ -12,6 +12,9 @@ import java.io.FileOutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.URL;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -38,7 +41,7 @@ public class GuardVpnService extends VpnService implements Runnable {
                 vpn = new Builder().setSession("42GUARD DNS Protection")
                     .addAddress(LOCAL_DNS, 32).addDnsServer(LOCAL_DNS)
                     .addRoute(LOCAL_DNS, 32).setMtu(1500).establish();
-                if (vpn != null) { running = true; worker = new Thread(this, "42guard-dns"); worker.start(); }
+                if (vpn != null) { running = true; new Thread(this::refreshBlocklist, "42guard-feed").start(); worker = new Thread(this, "42guard-dns"); worker.start(); }
             } catch (Exception e) { stopSelf(); }
         }
         return START_STICKY;
@@ -51,7 +54,7 @@ public class GuardVpnService extends VpnService implements Runnable {
     }
     private Notification notification() {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        return b.setContentTitle("42GUARD is active").setContentText("Checking DNS domain requests").setSmallIcon(android.R.drawable.ic_secure).build();
+        return b.setContentTitle("42GUARD is active").setContentText("Checking DNS domain requests").setSmallIcon(android.R.drawable.stat_sys_warning).build();
     }
     @Override public void run() {
         byte[] packet = new byte[32767];
@@ -85,7 +88,7 @@ public class GuardVpnService extends VpnService implements Runnable {
             }
         } catch (Exception ignored) { }
     }
-    private byte[] forwardDns(byte[] p,int off,int n) {
+    private void refreshBlocklist() {\n        try {\n            URL url = new URL("https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts");\n            java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();\n            c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setUseCaches(false);\n            Set<String> fresh = new HashSet<>();\n            try (BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {\n                String line; while ((line = reader.readLine()) != null && fresh.size() < 120000) {\n                    String trimmed = line.trim(); if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;\n                    String[] parts = trimmed.split("\\\\s+");\n                    if (parts.length >= 2 && ("0.0.0.0".equals(parts[0]) || "127.0.0.1".equals(parts[0]))) {\n                        String d = parts[1].toLowerCase(Locale.ROOT);\n                        if (d.matches("(?=.{1,253}$)[a-z0-9.-]+") && d.contains(".") && !d.equals("localhost")) fresh.add(d);\n                    }\n                }\n            } finally { c.disconnect(); }\n            synchronized (BLOCKED) { BLOCKED.addAll(fresh); }\n        } catch (Exception ignored) { /* Keep protection running with the last known list. */ }\n    }\n    private byte[] forwardDns(byte[] p,int off,int n) {
         try {
             int len=n-off;
             byte[] query=Arrays.copyOfRange(p,off,n);
@@ -107,7 +110,7 @@ public class GuardVpnService extends VpnService implements Runnable {
         return r;
     }
     private boolean domainBlocked(String d) {
-        for (String item:BLOCKED) if (d.equals(item) || d.endsWith("." + item)) return true;
+        synchronized (BLOCKED) { for (String item:BLOCKED) if (d.equals(item) || d.endsWith("." + item)) return true; }
         return false;
     }
     private String readQuestion(byte[] p,int off,int n) {
