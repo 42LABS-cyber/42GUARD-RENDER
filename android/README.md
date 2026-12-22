@@ -15,7 +15,7 @@ The app-permission scanner is a **triage tool**, not a signature-based antivirus
 
 ## Planned Bitdefender-style modules
 
-1. Safer web protection and phishing-domain blocking, with fail-open DNS recovery and IPv4/IPv6 validation.
+1. Safer web protection and phishing-domain blocking, with fail-open DNS recovery and IPv4/IPv6 validation. A first offline suspicious-link format checker is now in the dashboard; it is not a live reputation service.
 2. New-app install monitoring and threat notifications.
 3. Scam-link checking for links shared from SMS and messaging apps.
 4. Privacy checks, including account-breach lookup through a privacy-preserving provider integration.
