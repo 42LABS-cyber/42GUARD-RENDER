@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { api } from './api.js';
 import Layout from './components/Layout.jsx';
+import InstallApp from './components/InstallApp.jsx';
 import Auth from './pages/Auth.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Scanner from './pages/Scanner.jsx';
@@ -41,17 +42,20 @@ export default function App() {
     );
 
   return (
-    <Routes>
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Auth mode="login" onAuth={setUser} />} />
-      <Route path="/register" element={user ? <Navigate to="/" replace /> : <Auth mode="register" onAuth={setUser} />} />
-      <Route path="/" element={protectedPage(<Dashboard />)} />
-      <Route path="/scanner" element={protectedPage(<Scanner />)} />
-      <Route path="/analysis" element={protectedPage(<Analysis />)} />
-      <Route path="/threats" element={protectedPage(<Threats />)} />
-      <Route path="/threats/:id" element={protectedPage(<ThreatDetail user={user} />)} />
-      <Route path="/reports" element={protectedPage(<Reports />)} />
-      <Route path="/admin" element={protectedPage(<Admin user={user} />)} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <InstallApp />
+      <Routes>
+        <Route path="/login" element={user ? <Navigate to="/" replace /> : <Auth mode="login" onAuth={setUser} />} />
+        <Route path="/register" element={user ? <Navigate to="/" replace /> : <Auth mode="register" onAuth={setUser} />} />
+        <Route path="/" element={protectedPage(<Dashboard />)} />
+        <Route path="/scanner" element={protectedPage(<Scanner />)} />
+        <Route path="/analysis" element={protectedPage(<Analysis />)} />
+        <Route path="/threats" element={protectedPage(<Threats />)} />
+        <Route path="/threats/:id" element={protectedPage(<ThreatDetail user={user} />)} />
+        <Route path="/reports" element={protectedPage(<Reports />)} />
+        <Route path="/admin" element={protectedPage(<Admin user={user} />)} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }
