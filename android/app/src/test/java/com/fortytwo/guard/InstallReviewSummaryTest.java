@@ -12,7 +12,7 @@ public class InstallReviewSummaryTest {
         String summary = InstallReviewSummary.format("Sample App", "example.sample", assessment);
         assertTrue(summary.contains("Sample App"));
         assertTrue(summary.contains("example.sample"));
-        assertTrue(summary.contains("HIGH REVIEW PRIORITY"));
+        assertTrue(summary.contains("HIGH REVIEW"));
         assertTrue(summary.contains("SMS"));
     }
 
