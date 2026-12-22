@@ -24,6 +24,7 @@ import java.util.Set;
 public class GuardVpnService extends VpnService implements Runnable {
     public static final String ACTION_START = "com.fortytwo.guard.START";
     private static final String CHANNEL = "42guard_protection";
+    private static final String VPN_ADDRESS = "10.42.0.2";
     private static final String LOCAL_DNS = "10.42.0.1";
     private static final String UPSTREAM_DNS = "1.1.1.1";
     private static final Set<String> BLOCKED = new HashSet<>(Arrays.asList(
@@ -39,7 +40,7 @@ public class GuardVpnService extends VpnService implements Runnable {
             startForeground(42, notification());
             try {
                 vpn = new Builder().setSession("42GUARD DNS Protection")
-                    .addAddress(LOCAL_DNS, 32).addDnsServer(LOCAL_DNS)
+                    .addAddress(VPN_ADDRESS, 32).addDnsServer(LOCAL_DNS)
                     .addRoute(LOCAL_DNS, 32).setMtu(1500).establish();
                 if (vpn != null) { running = true; new Thread(this::refreshBlocklist, "42guard-feed").start(); worker = new Thread(this, "42guard-dns"); worker.start(); }
             } catch (Exception e) { stopSelf(); }
