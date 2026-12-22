@@ -1,26 +1,44 @@
-# 42GUARD Android companion
+# 42GUARD Android security companion
 
-This Android companion provides **DNS-based domain blocking** for traffic from apps on the phone. Minimum supported Android version is Android 8 (API 26).
+42GUARD is being developed as a lightweight Android security companion for Android 8 (API 26) and later.
+
+## Current development features
+
+- Manual installed-app permission review for third-party apps.
+- Risk triage for combinations such as SMS plus internet access, microphone plus internet access, app installation requests, and overlays.
+- A clear distinction between low-risk, review, and high-priority review findings.
+- The dashboard keeps the experimental VPN shield paused while its DNS failure handling is repaired.
+
+## Important scanner limitation
+
+The app-permission scanner is a **triage tool**, not a signature-based antivirus engine. It does not inspect executable code, prove an app is safe, or prove an app is malware. A flagged permission combination should be reviewed in Android Settings before uninstalling an app.
+
+## Planned Bitdefender-style modules
+
+1. Safer web protection and phishing-domain blocking, with fail-open DNS recovery and IPv4/IPv6 validation.
+2. New-app install monitoring and threat notifications.
+3. Scam-link checking for links shared from SMS and messaging apps.
+4. Privacy checks, including account-breach lookup through a privacy-preserving provider integration.
+5. Optional app lock and anti-theft controls, with explicit permissions and user consent.
+6. Security history, scheduled checks, and low-battery background operation.
+
+Some modules require Android permissions, an online threat-intelligence provider, or a secure backend. They will not be represented as active until implemented and tested.
 
 ## Build
+
 Open the `android/` folder in Android Studio, or run:
 
 ```sh
 cd android
+gradle testDebugUnitTest
 gradle assembleDebug
 ```
 
-GitHub Actions also builds a debug APK and publishes it as the `42GUARD-android-debug` workflow artifact.
+GitHub Actions runs the unit tests before creating the debug APK artifact.
 
-## Enable
-Install the APK, open 42GUARD, tap **Enable protection**, and approve Android's VPN permission prompt. Android displays its VPN key icon while the service is active. Tap **Stop protection** to disconnect.
+## Safety and scope
 
-## Scope and limitations
-- The VPN routes DNS lookups to a local DNS handler, which forwards allowed requests to Cloudflare DNS (1.1.1.1).
-- It downloads the public StevenBlack hosts blocklist at startup and blocks matching domains with NXDOMAIN responses.
-- This is domain-level DNS filtering, not full URL/page scanning. It cannot see URL paths, page contents, passwords, or encrypted HTTPS content.
-- Apps using their own DNS-over-HTTPS/ DNS-over-TLS, hard-coded IP addresses, or non-DNS transports may bypass this DNS filter. IPv6 and TCP DNS are not inspected in this first build.
-- The public blocklist can include false positives and may block advertising/tracking domains. A later release should add user allowlisting, scheduled feed refresh, local threat history, and richer threat intelligence.
-- The current app is an initial engineering build, not a certified security product. Test before relying on it for protection.
-
-No existing 42GUARD web service, database, or account data is modified by this Android project.
+- The VPN engine is currently paused in the app UI because the previous build could interrupt internet access.
+- Do not rely on this development build as your only security product.
+- This project does not modify the existing 42GUARD website, Render service, or Neon database.
+- Keep work on `feature/android-network-protection` until the build is tested on a real Android 8 device. No production deployment or merge is performed by this work.
