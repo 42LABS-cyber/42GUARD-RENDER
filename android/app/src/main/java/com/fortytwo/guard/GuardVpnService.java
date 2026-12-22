@@ -97,7 +97,7 @@ public class GuardVpnService extends VpnService implements Runnable {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
                 String line; while ((line = reader.readLine()) != null && fresh.size() < 120000) {
                     String trimmed = line.trim(); if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
-                    String[] parts = trimmed.split("\\\s+");
+                    String[] parts = trimmed.split(" +");
                     if (parts.length >= 2 && ("0.0.0.0".equals(parts[0]) || "127.0.0.1".equals(parts[0]))) {
                         String d = parts[1].toLowerCase(Locale.ROOT);
                         if (d.matches("(?=.{1,253}$)[a-z0-9.-]+") && d.contains(".") && !d.equals("localhost")) fresh.add(d);
