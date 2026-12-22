@@ -10,6 +10,7 @@ import android.net.VpnService;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -22,6 +23,8 @@ import java.util.List;
 public class MainActivity extends Activity {
     private LinearLayout content;
     private TextView scanResults;
+    private EditText linkInput;
+    private TextView linkResults;
 
     private static final class AppFinding {
         final String name;
@@ -86,10 +89,42 @@ public class MainActivity extends Activity {
         if (lastInstall != null && !lastInstall.isEmpty()) addCard("MOST RECENT INSTALL EVENT", lastInstall);
         else addCard("NO RECENT INSTALL EVENT", "New app installs will appear here after Android sends the install event.");
 
+        addSection("SUSPICIOUS LINK CHECK");
+        addCard("OFFLINE LINK REVIEW",
+            "Check a link for common warning signs such as misleading address formats, plain HTTP and raw IP addresses. This is a heuristic check, not a live threat-intelligence verdict.");
+        linkInput = new EditText(this);
+        linkInput.setSingleLine(true);
+        linkInput.setTextColor(Color.WHITE);
+        linkInput.setHintTextColor(Color.LTGRAY);
+        linkInput.setHint("Paste a website link here");
+        linkInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT |
+            android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        content.addView(linkInput);
+        Button checkLink = button("CHECK LINK");
+        checkLink.setOnClickListener(v -> checkLink());
+        content.addView(checkLink);
+        linkResults = text("No link checked yet.", 14, Color.WHITE);
+        linkResults.setPadding(0, 14, 0, 20);
+        content.addView(linkResults);
+
         addSection("COMING IN LATER SECURITY UPDATES");
         addCard("WEB & SCAM PROTECTION", "Check suspicious links and block confirmed phishing domains.");
         addCard("PRIVACY & IDENTITY", "Breach alerts and safer account checks.");
         addCard("ANTI-THEFT & APP LOCK", "Optional device recovery and local app privacy controls.");
+    }
+
+    private void checkLink() {
+        LinkRiskAnalyzer.Assessment assessment =
+            LinkRiskAnalyzer.analyze(linkInput.getText().toString());
+        StringBuilder result = new StringBuilder();
+        result.append(assessment.getLevel()).append(" — LINK REVIEW");
+        if (assessment.getReasons().isEmpty()) {
+            result.append("\nNo obvious format warning was detected. This does not prove the website is safe.");
+        } else {
+            for (String reason : assessment.getReasons()) result.append("\n• ").append(reason);
+            result.append("\n\nDo not enter passwords or payment details unless you independently trust the destination.");
+        }
+        linkResults.setText(result.toString());
     }
 
     private void scanInstalledApps() {
