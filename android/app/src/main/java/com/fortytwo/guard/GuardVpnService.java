@@ -24,8 +24,9 @@ import java.util.Set;
 public class GuardVpnService extends VpnService implements Runnable {
     public static final String ACTION_START = "com.fortytwo.guard.START";
     private static final String CHANNEL = "42guard_protection";
-    private static final String VPN_ADDRESS = "10.42.0.2";
-    private static final String LOCAL_DNS = "10.42.0.1";
+    // The DNS server must be assigned to the VPN interface itself.
+    private static final String VPN_ADDRESS = "10.42.0.1";
+    private static final String LOCAL_DNS = VPN_ADDRESS;
     private static final String UPSTREAM_DNS = "1.1.1.1";
     private static final Set<String> BLOCKED = new HashSet<>(Arrays.asList(
         "malware.test", "phishing.test", "example-malware.invalid", "example-phishing.invalid"
