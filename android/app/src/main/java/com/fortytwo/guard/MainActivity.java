@@ -2,39 +2,182 @@ package com.fortytwo.guard;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.VpnService;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
 public class MainActivity extends Activity {
-    private TextView status;
+    private LinearLayout content;
+    private TextView scanResults;
+
+    private static final class AppFinding {
+        final String name;
+        final String packageName;
+        final AppRiskAnalyzer.Assessment assessment;
+
+        AppFinding(String name, String packageName, AppRiskAnalyzer.Assessment assessment) {
+            this.name = name;
+            this.packageName = packageName;
+            this.assessment = assessment;
+        }
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(32, 48, 32, 32);
-        TextView title = new TextView(this); title.setText("42GUARD  •  NETWORK PROTECTION"); title.setTextSize(22);
-        status = new TextView(this); status.setText("DNS protection is currently off. Enable it to monitor domain lookups made by apps on this phone."); status.setTextSize(16);
-        Button start = new Button(this); start.setText("ENABLE PROTECTION");
-        Button stop = new Button(this); stop.setText("STOP PROTECTION");
-        layout.addView(title); layout.addView(status); layout.addView(start); layout.addView(stop);
-        setContentView(layout);
-        start.setOnClickListener(v -> {
-            Intent consent = VpnService.prepare(this);
-            if (consent != null) startActivityForResult(consent, 42);
-            else onActivityResult(42, RESULT_OK, null);
+        getWindow().setStatusBarColor(Color.rgb(7, 10, 18));
+        getWindow().setNavigationBarColor(Color.rgb(7, 10, 18));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(28, 36, 28, 36);
+        content.setBackgroundColor(Color.rgb(7, 10, 18));
+        scroll.addView(content);
+        setContentView(scroll);
+
+        TextView brand = text("42GUARD", 30, Color.rgb(75, 220, 255));
+        brand.setGravity(Gravity.CENTER_HORIZONTAL);
+        content.addView(brand);
+        TextView subtitle = text("MOBILE SECURITY CENTRE", 13, Color.LTGRAY);
+        subtitle.setGravity(Gravity.CENTER_HORIZONTAL);
+        content.addView(subtitle);
+
+        addSection("PROTECTION STATUS");
+        addCard("NETWORK SHIELD PAUSED",
+            "The DNS protection engine is being rebuilt after an internet-connectivity issue. " +
+            "Your normal internet connection is not routed through 42GUARD in this version.");
+        Button stop = button("DISCONNECT ANY 42GUARD VPN");
+        stop.setOnClickListener(v -> {
+            stopService(new Intent(this, GuardVpnService.class));
+            VpnService.prepare(this);
+            showMessage("42GUARD VPN stop requested. Check Android Settings > VPN if a key icon remains.");
         });
-        stop.setOnClickListener(v -> { stopService(new Intent(this, GuardVpnService.class)); status.setText("Protection stopped."); });
+        content.addView(stop);
+
+        addSection("DEVICE SECURITY");
+        addCard("APP PERMISSION CHECK",
+            "Review installed apps for combinations of powerful permissions. A warning is a reason to inspect an app, not proof that it is malicious.");
+        Button scan = button("SCAN INSTALLED APPS");
+        scan.setOnClickListener(v -> scanInstalledApps());
+        content.addView(scan);
+        scanResults = text("No scan has been run yet.", 14, Color.WHITE);
+        scanResults.setPadding(0, 18, 0, 24);
+        content.addView(scanResults);
+
+        addSection("COMING IN LATER SECURITY UPDATES");
+        addCard("WEB & SCAM PROTECTION", "Check suspicious links and block confirmed phishing domains.");
+        addCard("APP INSTALL MONITOR", "Review newly installed apps and permission changes.");
+        addCard("PRIVACY & IDENTITY", "Breach alerts and safer account checks.");
+        addCard("ANTI-THEFT & APP LOCK", "Optional device recovery and local app privacy controls.");
     }
-    @Override protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        if (request == 42 && result == RESULT_OK) {
-            Intent i = new Intent(this, GuardVpnService.class);
-            i.setAction(GuardVpnService.ACTION_START);
-            startForegroundService(i);
-            status.setText("Protection requested. Android VPN indicator confirms when active.");
+
+    private void scanInstalledApps() {
+        scanResults.setText("Scanning installed user apps…");
+        try {
+            PackageManager manager = getPackageManager();
+            List<PackageInfo> packages = manager.getInstalledPackages(PackageManager.GET_PERMISSIONS);
+            List<AppFinding> findings = new ArrayList<>();
+            int scanned = 0;
+            int review = 0;
+            int high = 0;
+
+            for (PackageInfo info : packages) {
+                if (info.applicationInfo == null || getPackageName().equals(info.packageName)) continue;
+                if ((info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+
+                scanned++;
+                AppRiskAnalyzer.Assessment assessment =
+                    AppRiskAnalyzer.analyze(info.requestedPermissions);
+                if (assessment.getLevel() == AppRiskAnalyzer.Level.HIGH) high++;
+                else if (assessment.getLevel() == AppRiskAnalyzer.Level.REVIEW) review++;
+
+                CharSequence label = info.applicationInfo.loadLabel(manager);
+                findings.add(new AppFinding(label == null ? info.packageName : label.toString(),
+                    info.packageName, assessment));
+            }
+
+            Collections.sort(findings, new Comparator<AppFinding>() {
+                @Override public int compare(AppFinding a, AppFinding b) {
+                    return b.assessment.getScore() - a.assessment.getScore();
+                }
+            });
+
+            StringBuilder report = new StringBuilder();
+            report.append("SCAN COMPLETE\n")
+                .append("Apps checked: ").append(scanned).append("\n")
+                .append("High-priority reviews: ").append(high).append("\n")
+                .append("Needs review: ").append(review).append("\n")
+                .append("No obvious permission flags: ")
+                .append(Math.max(0, scanned - high - review)).append("\n\n");
+
+            int shown = 0;
+            for (AppFinding finding : findings) {
+                if (finding.assessment.getLevel() == AppRiskAnalyzer.Level.LOW) continue;
+                report.append(finding.assessment.getLevel() == AppRiskAnalyzer.Level.HIGH
+                    ? "HIGH REVIEW PRIORITY" : "NEEDS REVIEW");
+                report.append("\n").append(finding.name).append("\n")
+                    .append(finding.packageName).append("\n");
+                for (String reason : finding.assessment.getReasons()) {
+                    report.append("• ").append(reason).append("\n");
+                }
+                report.append("\n");
+                shown++;
+                if (shown >= 25) break;
+            }
+            if (shown == 0) report.append("No apps triggered the current permission review rules. This is not a malware-clean certification.");
+            else if (findings.size() > shown) report.append("Only the first 25 flagged apps are shown.");
+
+            scanResults.setText(report.toString());
+        } catch (Exception error) {
+            scanResults.setText("Scan could not complete: " + error.getClass().getSimpleName() +
+                ". Check app permissions and try again.");
         }
+    }
+
+    private void addSection(String label) {
+        TextView heading = text(label, 13, Color.rgb(75, 220, 255));
+        heading.setPadding(0, 28, 0, 10);
+        content.addView(heading);
+    }
+
+    private void addCard(String heading, String body) {
+        TextView card = text(heading + "\n" + body, 15, Color.WHITE);
+        card.setPadding(18, 18, 18, 18);
+        card.setBackgroundColor(Color.rgb(20, 28, 43));
+        content.addView(card);
+    }
+
+    private Button button(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0, 130, 170)));
+        return button;
+    }
+
+    private TextView text(String value, int size, int color) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        return view;
+    }
+
+    private void showMessage(String value) {
+        scanResults.setText(value);
     }
 }
