@@ -78,9 +78,16 @@ public class MainActivity extends Activity {
         scanResults.setPadding(0, 18, 0, 24);
         content.addView(scanResults);
 
+        String lastInstall = getSharedPreferences(AppInstallReceiver.PREFS, MODE_PRIVATE)
+            .getString(AppInstallReceiver.KEY_LAST_INSTALL, null);
+        addSection("NEW APP MONITOR");
+        addCard("AUTOMATIC INSTALL REVIEW",
+            "When a new app is installed, 42GUARD records a permission-risk summary. It does not block or remove apps.");
+        if (lastInstall != null && !lastInstall.isEmpty()) addCard("MOST RECENT INSTALL EVENT", lastInstall);
+        else addCard("NO RECENT INSTALL EVENT", "New app installs will appear here after Android sends the install event.");
+
         addSection("COMING IN LATER SECURITY UPDATES");
         addCard("WEB & SCAM PROTECTION", "Check suspicious links and block confirmed phishing domains.");
-        addCard("APP INSTALL MONITOR", "Review newly installed apps and permission changes.");
         addCard("PRIVACY & IDENTITY", "Breach alerts and safer account checks.");
         addCard("ANTI-THEFT & APP LOCK", "Optional device recovery and local app privacy controls.");
     }
@@ -98,13 +105,11 @@ public class MainActivity extends Activity {
             for (PackageInfo info : packages) {
                 if (info.applicationInfo == null || getPackageName().equals(info.packageName)) continue;
                 if ((info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
-
                 scanned++;
                 AppRiskAnalyzer.Assessment assessment =
                     AppRiskAnalyzer.analyze(info.requestedPermissions);
                 if (assessment.getLevel() == AppRiskAnalyzer.Level.HIGH) high++;
                 else if (assessment.getLevel() == AppRiskAnalyzer.Level.REVIEW) review++;
-
                 CharSequence label = info.applicationInfo.loadLabel(manager);
                 findings.add(new AppFinding(label == null ? info.packageName : label.toString(),
                     info.packageName, assessment));
@@ -140,7 +145,6 @@ public class MainActivity extends Activity {
             }
             if (shown == 0) report.append("No apps triggered the current permission review rules. This is not a malware-clean certification.");
             else if (findings.size() > shown) report.append("Only the first 25 flagged apps are shown.");
-
             scanResults.setText(report.toString());
         } catch (Exception error) {
             scanResults.setText("Scan could not complete: " + error.getClass().getSimpleName() +
